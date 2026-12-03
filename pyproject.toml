@@ -1,0 +1,15 @@
+[project]
+name = "mini-agent-harness"
+version = "0.1.0"
+description = "A from-scratch AI agent harness: loop, tools, sandbox, tracing. No agent framework."
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "litellm>=1.79,<1.81",
+    "python-dotenv>=1.2.4",
+    "rich>=15.0.0",
+]
+
+[tool.uv]
+# Newer native wheels are blocked by Windows Smart App Control on this machine (no reputation yet).
+constraint-dependencies = ["regex<2026.11"]

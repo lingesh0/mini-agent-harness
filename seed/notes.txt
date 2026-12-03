@@ -1,0 +1,29 @@
+Notes on agent harnesses
+
+A language model on its own can only produce text. An agent harness is the code around the
+model that turns that text into action. It decides what the model sees, which tools it can
+call, how the results come back, and when the whole thing stops. Most of what people call
+"agent behaviour" is really harness behaviour.
+
+The core of every harness is a loop. The model receives the task and a list of tools. It
+either answers directly or asks for a tool call. The harness runs the tool, appends the
+result to the conversation, and calls the model again. This reason, act, observe cycle
+repeats until the model gives a final answer or a step limit is reached. The step limit
+matters: without it, a confused model can loop forever and burn money.
+
+Tools are the agent's hands, so their descriptions matter as much as their code. A vague
+description leads to wrong calls; a precise one that states limits and when to use the
+tool leads to good calls. Native tool calling, where the provider returns structured
+arguments, is far more reliable than parsing commands out of free text.
+
+Safety lives in the harness, not the model. File tools should be sandboxed to one folder,
+and shell commands need guards against destructive patterns. Errors should be returned to
+the model as text instead of crashing the program, because a model that can see an error
+can often recover from it.
+
+Context is the next lever. A rules file such as AGENTS.md, loaded into the system prompt on
+every run, gives the agent stable project conventions without retraining anything.
+
+Finally, observability. If every model call and tool call is written to a trace, you can
+see exactly why a run failed, count tokens and steps, and compare changes honestly. A
+harness without traces is a black box; a harness with traces is something you can debug.
