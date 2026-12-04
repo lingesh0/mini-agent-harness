@@ -13,3 +13,12 @@ dependencies = [
 [tool.uv]
 # Newer native wheels are blocked by Windows Smart App Control on this machine (no reputation yet).
 constraint-dependencies = ["regex<2026.11"]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]

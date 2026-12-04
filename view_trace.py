@@ -10,7 +10,9 @@ from rich.table import Table
 from tracer import TRACES_DIR
 
 COLORS = {"task": "bold white", "model_call": "cyan", "tool_call": "yellow",
-          "tool_result": "green", "error": "bold red", "final": "bold magenta"}
+          "tool_result": "green", "error": "bold red", "final": "bold magenta",
+          "compaction": "bold blue"}
+HOOK_COLORS = {"allow": "dim", "ask": "yellow", "deny": "bold red"}
 
 
 def load(run_id: str) -> list[dict]:
@@ -44,6 +46,15 @@ def detail(e: dict) -> str:
         return f"{e['tool']}({shown})"
     if t == "tool_result":
         return ("✓ " if e.get("ok") else "✗ ") + e["result"]
+    if t == "hook":
+        if e["decision"] == "allow":
+            return f"allow {e['tool']}"
+        verdict = "approved" if e["approved"] else "BLOCKED"
+        phase = "post-check " if e.get("phase") == "post" else ""
+        return f"{phase}{e['decision']} → {verdict}: {e['tool']} ({e['reason']})"
+    if t == "compaction":
+        return (f"~{e['tokens_before']:,} → ~{e['tokens_after']:,} tokens, "
+                f"{e['messages_before']} → {e['messages_after']} messages summarised")
     if t == "error":
         return e["error"]
     return f"{e['outcome']}: {e['answer']}"
@@ -60,8 +71,9 @@ def main() -> None:
     table.add_column("ms", justify="right", width=6)
 
     for e in events:
-        style = COLORS.get(e["type"], "")
-        tokens = f"{e['input_tokens']}/{e['output_tokens']}" if e["type"] == "model_call" else ""
+        style = HOOK_COLORS[e["decision"]] if e["type"] == "hook" else COLORS.get(e["type"], "")
+        has_tokens = e["type"] in ("model_call", "compaction")
+        tokens = f"{e['input_tokens']}/{e['output_tokens']}" if has_tokens else ""
         table.add_row(str(e["step"]), f"[{style}]{e['type']}[/]",
                       one_line(detail(e)), tokens, str(e.get("latency_ms", "")), style=None)
 
@@ -76,6 +88,9 @@ def main() -> None:
             f"[bold]Tokens[/] {final['input_tokens'] + final['output_tokens']:,} "
             f"({final['input_tokens']:,} in / {final['output_tokens']:,} out)    "
             f"[bold]Time[/] {final['seconds']}s\n"
+            f"[bold]Hooks[/]      allow {final.get('allow', 0)} · ask {final.get('ask', 0)} · "
+            f"deny {final.get('deny', 0)} · blocked {final.get('blocked', 0)}    "
+            f"[bold]Compactions[/] {final.get('compactions', 0)}\n"
             f"[bold]Outcome[/]    [{'green' if ok else 'red'}]{final['outcome']}[/]")
     else:
         summary = "[yellow]Run did not finish (no final event).[/]"

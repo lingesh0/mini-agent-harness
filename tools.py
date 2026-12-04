@@ -1,5 +1,7 @@
 """Tools the agent can call, plus the JSON schemas the model sees."""
 import json
+import os
+import re
 import subprocess
 from typing import Any, Callable
 
@@ -7,12 +9,7 @@ from sandbox import WORKSPACE, resolve_in_workspace
 
 MAX_READ_CHARS = 20_000
 MAX_OUTPUT_CHARS = 5_000
-
-# TODO(day6): move to hooks.py
-BLOCKED_PATTERNS = [
-    "rm -rf", "rm -r ", "del /s", "rmdir /s", "format ", "remove-item -recurse",
-    "shutdown", "invoke-webrequest", "curl ", "wget ", "iwr ",
-]
+SECRET_ENV = re.compile(r"KEY|TOKEN|SECRET|PASSWORD|CREDENTIAL", re.IGNORECASE)
 
 
 def _truncate(text: str, limit: int) -> str:
@@ -50,13 +47,14 @@ def list_files(path: str = ".") -> str:
 
 
 def run_command(command: str) -> str:
-    """Run a shell command in the workspace and return exit code, stdout and stderr."""
-    lowered = command.lower()
-    for pattern in BLOCKED_PATTERNS:
-        if pattern in lowered:
-            return f"REFUSED: command contains blocked pattern '{pattern.strip()}'."
+    """Run a shell command in the workspace and return exit code, stdout and stderr.
+
+    Policy (what may run) lives in hooks.py. Here we only strip secrets from the environment
+    so a command can't print the API keys that load_dotenv put into os.environ.
+    """
+    env = {k: v for k, v in os.environ.items() if not SECRET_ENV.search(k)}
     proc = subprocess.run(command, shell=True, cwd=WORKSPACE, timeout=20,
-                          capture_output=True, text=True)
+                          capture_output=True, text=True, env=env)
     return (f"exit_code: {proc.returncode}\n"
             f"stdout:\n{_truncate(proc.stdout, MAX_OUTPUT_CHARS)}\n"
             f"stderr:\n{_truncate(proc.stderr, MAX_OUTPUT_CHARS)}")
@@ -104,9 +102,10 @@ TOOL_SCHEMAS = [
     _schema("run_command",
             "Run one shell command (Windows cmd.exe) with the workspace as the working "
             "directory, e.g. 'python script.py'. Returns exit code, stdout and stderr, each cut "
-            "at 5,000 characters. Times out after 20 seconds. Destructive or network commands "
-            "(rm -rf, del /s, format, shutdown, curl, Invoke-WebRequest) are refused. Use it "
-            "to run and verify code you wrote.",
+            "at 5,000 characters. Times out after 20 seconds. Only allowlisted programs run "
+            "freely (python, pytest, dir, type, echo, git status/diff); anything else, and "
+            "any deletion, install, network call or `python -c`, needs human approval and "
+            "may be blocked. Use it to run and verify code you wrote.",
             {"command": "The command line to run."},
             ["command"]),
 ]

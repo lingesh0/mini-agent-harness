@@ -16,6 +16,7 @@ These rules are loaded into the system prompt on every run.
 - If a tool returns an error, read it carefully and change your approach.
 - Retry the same approach at most 2 times, then try something different.
 - Never claim something works unless you ran it and saw it work.
+- If an action is blocked, don't retry the same action; find a safer way or explain why it's needed.
 
 ## Final answer
 - Keep it short: what you did, which files you created or changed,

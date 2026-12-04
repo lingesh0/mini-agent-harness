@@ -30,8 +30,14 @@ def test_inside_paths_are_allowed() -> None:
 
 def test_tools_return_errors_instead_of_raising() -> None:
     assert execute_tool("read_file", '{"path": "../secret.txt"}').startswith("ERROR: SandboxError")
-    assert execute_tool("run_command", '{"command": "rm -rf ."}').startswith("REFUSED")
     assert execute_tool("nope", "{}").startswith("ERROR: unknown tool")
+
+
+def test_commands_cannot_see_api_keys() -> None:
+    import os
+    os.environ["DUMMY_API_KEY"] = "should-not-leak"
+    out = execute_tool("run_command", '{"command": "echo %DUMMY_API_KEY%"}')
+    assert "should-not-leak" not in out
 
 
 if __name__ == "__main__":
